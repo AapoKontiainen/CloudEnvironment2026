@@ -11,7 +11,7 @@ permissions:
 
 env:
   RESOURCE_GROUP: rg-cloud26-${{ vars.YOUR_NAME }}-dev
-  PG_SERVER: pg-cloud26-${{ vars.YOUR_NAME }}-dev
+  PG_SERVER: pg-cloud26-aapo-ne
 
 jobs:
   stop-database:
