@@ -16,7 +16,6 @@ jobs:
     env:
       YOUR_NAME: ${{ vars.YOUR_NAME }}
       RESOURCE_GROUP: rg-cloud26-${{ vars.YOUR_NAME }}-dev
-      POSTGRES_ADMIN_PASSWORD: ${{ secrets.PG_PASSWORD }}
 
     steps:
       - name: Checkout code

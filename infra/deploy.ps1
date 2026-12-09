@@ -5,17 +5,6 @@ $TemplateFile = Join-Path $PSScriptRoot 'main.bicep'
 $ParametersFile = Join-Path $PSScriptRoot 'dev.bicepparam'
 $DeploymentName = 'main'
 
-if ([string]::IsNullOrWhiteSpace($env:POSTGRES_ADMIN_PASSWORD)) {
-    $securePassword = Read-Host 'PostgreSQL password' -AsSecureString
-    $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
-    try {
-        $env:POSTGRES_ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
-    }
-    finally {
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
-    }
-}
-
 & az account show --only-show-errors | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw 'Azure CLI is not authenticated. Run "az login" and try again.'
