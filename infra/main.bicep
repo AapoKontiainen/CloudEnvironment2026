@@ -129,6 +129,17 @@ resource webApp 'Microsoft.Web/sites@2024-04-01' = {
   }
 }
 
+module postgresAdministrator 'postgres-admin.bicep' = {
+  name: 'postgresAdministratorDeployment'
+  params: {
+    serverName: postgresServerName
+    principalId: webApp.identity.principalId
+    principalName: appName
+    principalType: 'ServicePrincipal'
+    tenantId: tenant().tenantId
+  }
+}
+
 module alerts 'modules/alerts.bicep' = {
   name: 'alertsDeployment'
   params: {
