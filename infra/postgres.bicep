@@ -23,8 +23,9 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' =
     administratorLogin: administratorLogin
     administratorLoginPassword: administratorLoginPassword
     authConfig: {
-      passwordAuth: 'Enabled'
-      activeDirectoryAuth: 'Disabled'
+      activeDirectoryAuth: 'Enabled'
+      passwordAuth: 'Enabled' // both, for now — the cutover comes later
+      tenantId: subscription().tenantId
     }
     network: {
       publicNetworkAccess: 'Enabled' // App Service is not in a VNet; the firewall rule needs this
