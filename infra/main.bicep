@@ -34,7 +34,7 @@ var storageAccountName  = 'stcloud26${replace(yourName, '-', '')}${environment}'
 var logAnalyticsName = 'log-cloud26-${yourName}-${environment}'
 var appInsightsName  = 'appi-cloud26-${yourName}-${environment}'
 var actionGroupName = 'ag-cloud26-${yourName}-email'
-var keyVaultName = 'kv-cloud26-${yourName}-${environment}'
+var keyVaultName = 'kv-cloud26-${uniqueString(resourceGroup().id, yourName, environment)}'
 
 
 var tags = {
