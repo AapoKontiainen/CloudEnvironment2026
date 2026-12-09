@@ -34,6 +34,7 @@ var storageAccountName  = 'stcloud26${replace(yourName, '-', '')}${environment}'
 var logAnalyticsName = 'log-cloud26-${yourName}-${environment}'
 var appInsightsName  = 'appi-cloud26-${yourName}-${environment}'
 var actionGroupName = 'ag-cloud26-${yourName}-email'
+var keyVaultName = 'kv-cloud26-${yourName}-${environment}'
 
 
 var tags = {
@@ -99,9 +100,9 @@ resource webApp 'Microsoft.Web/sites@2024-04-01' = {
   name: appName
   location: location
   tags: tags
-  dependsOn: [
-    storage
-  ]
+  identity: {
+    type: 'SystemAssigned'
+  }
   properties: {
     serverFarmId: appServicePlan.id
     httpsOnly: true
@@ -137,8 +138,17 @@ module alerts 'modules/alerts.bicep' = {
     tags: tags
   }
 }
+module keyVault 'modules/keyvault.bicep' = {
+  name: 'keyVaultDeployment'
+  params: {
+    location: location
+    keyVaultName: keyVaultName
+    tags: tags
+  }
+}
 
 output webAppUrl string = 'https://${webApp.properties.defaultHostName}'
 output postgresServerFqdn string = postgres.outputs.serverFqdn
 output storageAccountName string = storage.outputs.accountName
 output blobEndpoint string = storage.outputs.blobEndpoint
+output webAppPrincipalId string = webApp.identity.principalId
