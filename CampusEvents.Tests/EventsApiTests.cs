@@ -40,7 +40,7 @@ public class EventsApiTests : IClassFixture<TestAppFactory>
     }
 
     [Fact]
-    public async Task Register_ReturnsCreated_AndTakesASeat()
+    public async Task Register_WithoutApiKey_StillWorks_AndTakesASeat()
     {
         var request = new RegisterRequest("Test Person", "test.person@example.com");
 
