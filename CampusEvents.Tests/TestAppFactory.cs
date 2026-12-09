@@ -20,6 +20,8 @@ public class TestAppFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("AdminApiKey", "test-key");
+
         builder.ConfigureServices(services =>
         {
             // Remove the real PostgreSQL registration from Program.cs...
