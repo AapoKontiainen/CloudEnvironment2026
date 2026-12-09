@@ -1,0 +1,50 @@
+# =============================================================
+# Model solution — Guided section F, Step 11:
+# Scheduled shutdown of the PostgreSQL server every evening.
+# Reuses the deploy pipeline's OIDC identity (runs on main,
+# so the existing federated credential subject matches).
+# =============================================================
+
+name: Nightly cost control
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 18:00 UTC = evening in Finland — cron is ALWAYS UTC
+  workflow_dispatch: # manual trigger for testing
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+env:
+  RESOURCE_GROUP: rg-cloud26-${{ vars.YOUR_NAME }}-dev
+  PG_SERVER: pg-cloud26-${{ vars.YOUR_NAME }}-dev
+
+jobs:
+  stop-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Idempotent: stopping an already-stopped server would fail the run,
+      # so the workflow checks state first and converges to "stopped".
+      - name: Stop PostgreSQL if it is running
+        run: |
+          state=$(az postgres flexible-server show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$PG_SERVER" \
+            --query state --output tsv)
+          echo "Server state: $state"
+          if [ "$state" = "Ready" ]; then
+            az postgres flexible-server stop \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$PG_SERVER"
+            echo "Database stopped. Compute billing ends here; storage still bills."
+          else
+            echo "Not in 'Ready' state — nothing to stop."
+          fi
