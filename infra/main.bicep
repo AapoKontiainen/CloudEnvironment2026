@@ -24,12 +24,7 @@ param appServiceSku string = 'F1'
 var planName = 'plan-cloud26-${yourName}-${environment}'
 var appName = 'app-cloud26-${yourName}-${environment}'
 
-@secure()
-@description('PostgreSQL admin password — read from POSTGRES_ADMIN_PASSWORD, never stored in a file')
-param postgresAdminPassword string
-
 var databaseName        = 'campusevents'
-var postgresAdminLogin  = 'campusadmin'
 var storageAccountName  = 'stcloud26${replace(yourName, '-', '')}${environment}' // letters + digits only, no hyphens, 3–24 characters total
 var logAnalyticsName = 'log-cloud26-${yourName}-${environment}'
 var appInsightsName  = 'appi-cloud26-${yourName}-${environment}'
@@ -64,8 +59,6 @@ module postgres 'postgres.bicep' = {
     location: postgresLocation
     serverName: postgresServerName
     databaseName: databaseName
-    administratorLogin: postgresAdminLogin
-    administratorLoginPassword: postgresAdminPassword
     tags: tags
   }
 }
