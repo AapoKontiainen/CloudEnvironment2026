@@ -6,6 +6,10 @@ using CampusEvents.Data;
 using Microsoft.EntityFrameworkCore;
 using Azure.Storage.Blobs.Models;
 using OpenTelemetry.Trace;
+using Azure.Core;
+using Azure.Identity;
+using Npgsql;
+using CampusEvents;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,9 +26,29 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNEC
 }
 
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
+if (connectionString is not null &&
+    !connectionString.Contains("Password=", StringComparison.OrdinalIgnoreCase))
+{
+    // Passwordless: authenticate as this app's managed identity.
+    // The token (~1 h lifetime) is fetched and refreshed automatically.
+    var credential = new DefaultAzureCredential();
+    var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+    dataSourceBuilder.UsePeriodicPasswordProvider(
+        async (_, ct) => (await credential.GetTokenAsync(
+            new TokenRequestContext(["https://ossrdbms-aad.database.windows.net/.default"]), ct)).Token,
+        TimeSpan.FromMinutes(45),  // refresh well before the ~60 min expiry
+        TimeSpan.FromSeconds(10)); // on failure, retry quickly
+
+    var dataSource = dataSourceBuilder.Build();
+    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource));
+}
+else
+{
+    // Local development: docker-compose PostgreSQL with a password. Unchanged.
+    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+}
 var storageConnectionString = builder.Configuration.GetConnectionString("Storage");
 
 if (storageConnectionString is not null)
@@ -114,7 +138,7 @@ app.MapPost("/api/events", (CreateEventRequest request, IEventStore store) =>
 
     CampusEvent created = store.Create(request);
     return Results.Created($"/api/events/{created.Id}", created.ToResponse());
-});
+}).AddEndpointFilter<RequireApiKey>();
 
 app.MapPost("/api/events/{id:guid}/registrations",
     (Guid id, RegisterRequest request, IEventStore store, ILogger<Program> logger) =>
@@ -162,13 +186,14 @@ app.MapPut("/api/events/{id:guid}", (Guid id, UpdateEventRequest request, IEvent
     {
         return Results.BadRequest(new { error = ex.Message });
     }
-});
+}).AddEndpointFilter<RequireApiKey>();
 
 app.MapDelete("/api/events/{id:guid}", (Guid id, IEventStore store) =>
 {
     bool deleted = store.Delete(id);
     return deleted ? Results.NoContent() : Results.NotFound(new { error = "Event not found." });
-});
+}).AddEndpointFilter<RequireApiKey>();
+
 
 
 app.MapGet("/api/events/{id:guid}/registrations", (Guid id, IEventStore store) =>
@@ -254,6 +279,7 @@ static bool TryValidate<T>(T model, out Dictionary<string, string[]> errors)
 
     return valid;
 }
+
 
 // Needed later for integration tests / WebApplicationFactory
 public partial class Program;
