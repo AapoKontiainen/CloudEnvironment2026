@@ -26,28 +26,12 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNEC
 }
 
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var blobEndpoint = builder.Configuration["Storage:BlobEndpoint"];
 
-if (connectionString is not null &&
-    !connectionString.Contains("Password=", StringComparison.OrdinalIgnoreCase))
+if (blobEndpoint is not null)
 {
-    // Passwordless: authenticate as this app's managed identity.
-    // The token (~1 h lifetime) is fetched and refreshed automatically.
-    var credential = new DefaultAzureCredential();
-    var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
-    dataSourceBuilder.UsePeriodicPasswordProvider(
-        async (_, ct) => (await credential.GetTokenAsync(
-            new TokenRequestContext(["https://ossrdbms-aad.database.windows.net/.default"]), ct)).Token,
-        TimeSpan.FromMinutes(45),  // refresh well before the ~60 min expiry
-        TimeSpan.FromSeconds(10)); // on failure, retry quickly
-
-    var dataSource = dataSourceBuilder.Build();
-    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource));
-}
-else
-{
-    // Local development: docker-compose PostgreSQL with a password. Unchanged.
-    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+    builder.Services.AddSingleton(new BlobContainerClient(
+        new Uri($"{blobEndpoint}posters"), new DefaultAzureCredential()));
 }
 var storageConnectionString = builder.Configuration.GetConnectionString("Storage");
 
