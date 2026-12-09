@@ -2,7 +2,7 @@ name: Morning start
 
 on:
   schedule:
-    - cron: '47 10 * * *' # Temporary test: 12:47 Finland time; revert to 05:00 UTC afterward
+    - cron: '00 5 * * *' 
   workflow_dispatch: # manual trigger for testing right now
 
 permissions:
