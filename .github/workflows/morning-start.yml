@@ -1,0 +1,57 @@
+name: Morning start
+
+on:
+  schedule:
+    - cron: '47 10 * * *' # Temporary test: 12:47 Finland time; revert to 05:00 UTC afterward
+  workflow_dispatch: # manual trigger for testing right now
+
+permissions:
+  id-token: write # OIDC — same passwordless login as the deploy workflow
+  contents: read
+
+env:
+  RESOURCE_GROUP: rg-cloud26-${{ vars.YOUR_NAME }}-dev
+  PG_SERVER: pg-cloud26-aapo-ne
+  APP_NAME: app-cloud26-${{ vars.YOUR_NAME }}-dev
+
+jobs:
+  start-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start PostgreSQL if it is stopped
+        run: |
+          state=$(az postgres flexible-server show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$PG_SERVER" \
+            --query state --output tsv)
+          echo "Server state: $state"
+          if [ "$state" = "Stopped" ]; then
+            az postgres flexible-server start \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$PG_SERVER"
+            echo "Database start requested."
+          else
+            echo "Server is not stopped — no start needed."
+          fi
+
+      - name: Wait for the app health check
+        run: |
+          echo "Polling https://$APP_NAME.azurewebsites.net/health ..."
+          for i in $(seq 1 10); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "https://$APP_NAME.azurewebsites.net/health" || true)
+            echo "Attempt $i: /health -> $status"
+            if [ "$status" = "200" ]; then
+              echo "App is healthy — good morning."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Health check FAILED — the app is not healthy."
+          exit 1
